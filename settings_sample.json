@@ -1,0 +1,7 @@
+{
+  "default_source": "D:/DCIM",
+  "default_raw_dest": "C:/Users/ユーザー名/AmazonPhoto/RAW",
+  "default_jpg_dest": "C:/Users/ユーザー名/pCloud/JPG",
+  "jpg_max_width": 1920,
+  "jpg_max_height": 1080
+}

@@ -1,0 +1,9 @@
+setting.json
+.vscode/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+sorce/
