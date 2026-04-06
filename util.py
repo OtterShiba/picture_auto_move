@@ -6,7 +6,7 @@ from PIL import Image
 from PIL import ImageOps
 
 RAW_EXTS = {".raf", ".arw", ".cr2", ".cr3", ".nef", ".orf", ".rw2"}
-JPEG_EXTS = {".jpg", ".jpeg", ".tif", ".tiff"}
+JPEG_EXTS = {".jpg", ".jpeg"}
 
 UNKNOWN_DT = "Unknown"
 
