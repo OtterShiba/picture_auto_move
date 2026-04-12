@@ -57,7 +57,6 @@ logs/transfer_YYYYMMDD.log
 3. 転送元、転送先フォルダ指定(GUI)
 4. RAW → リネーム、amazonphotoの同期フォルダへ  jpg → リネーム、解像度調整、pcloudの同期フォルダへ 
 
-## 
 
 ## リネーム規則
 ⁻ YYYYMMDD_HHMMSS_{CameraModel}_{OriginalName}.jpg(raf)

@@ -4,7 +4,9 @@ File Name:README.md
 
 # 写真転送用スクリプト 
 デジタルカメラで撮影した写真をPCへ取り込み、RAW / JPG を自動振り分け・リネーム・リサイズしてクラウド同期フォルダへ転送するGUIツール。
+
 ## 目的 
+
 デジカメで撮った写真は、スマホで撮ったものに比べて、 クラウドへのオートアップロードがないので、保存と管理が面倒。スマホ写真のように「挿すだけで整理される状態」を実現する。
 
 ##　本アプリは以下を自動化する：
@@ -22,6 +24,8 @@ File Name:README.md
 - guiで転送先1(RAW保存先)、転送先2(jpg保存先)と転送元フォルダを指定してから実行できる。 
 - 転送元と転送先フォルダは都度任意指定するが、初期値はセッティングファイルで定義できる。 
 - 転送開始前に、転送元と転送先のファイルチェック、同じものがある場合はスキップ ⁻ 進捗状況はGUIで表示される。
+- 実行の度に、ログファイルが出力される。
+
 ## プロジェクトフォルダの構成
 - picture_auto_move
     - env
@@ -29,6 +33,16 @@ File Name:README.md
     - util.py
     - README.md
     - settings.json
+    - logs
+
+## ログ出力
+```
+logs/transfer_YYYYMMDD.log
+```
+- 成功枚数
+- 重複枚数
+- Exifなし
+- 保存先
 
 ## setting.jsonの仕様
 ```
@@ -46,17 +60,20 @@ File Name:README.md
 2. アプリ起動する。 
 3. 転送元、転送先フォルダ指定(GUI)
 4. RAW → リネーム、amazonphotoの同期フォルダへ  jpg → リネーム、解像度調整、pcloudの同期フォルダへ 
+
+## 
+
 ## リネーム規則
-⁻ YYYYMMDD_HHMMSS_cam_DSC01234.jpg(raf)
+⁻ YYYYMMDD_HHMMSS_{CameraModel}_{OriginalName}.jpg(raf)
 
 ※DSC01234は元ファイル名 
 ## フォルダ分け
 - 2025
-  - 20250628_151915_cam_DSCF1146.jpg
-  - 20250628_160117_cam_DSCF1147.jpg
+  - 20250628_151915_XT30_DSCF1146.jpg
+  - 20250628_160117_XT30_DSCF1147.jpg
 - 2026
-  - 20260428_160117_cam_DSCF1147.jpg
-  - 20260428_160117_cam_DSCF1147.jpg
+  - 20260428_160117_XT30_DSCF1147.jpg
+  - 20260428_160117_XT30_DSCF1147.jpg
 
 ## 動作条件
 - 動作にはExiftoolsが必須、
@@ -81,6 +98,9 @@ RAW：
 .cr2
 .nef
 .arw
+.cr3
+.orf
+.rw2
 ```
 
 JPG：
@@ -111,7 +131,7 @@ from datetime import datetime
 from util import (
     rename_file_exif,
     resize_jpg,
-    Metadata_cache,
+    build_Metadata_cache,
     get_year_from_cache,
     RAW_EXTS,
     JPEG_EXTS,
@@ -139,8 +159,18 @@ logging.basicConfig(
 # 設定読み込み
 # =========================
 
-with open("settings.json", "r", encoding="utf-8") as f:
-    settings = json.load(f)
+try:
+    with open("settings.json", "r", encoding="utf-8") as f:
+        settings = json.load(f)
+except Exception as e:
+    logging.error(f"settings.json 読み込み失敗: {e}")
+    settings = {
+        "default_source": "",
+        "default_raw_dest": "",
+        "default_jpg_dest": "",
+        "jpg_max_width": 1920,
+        "jpg_max_height": 1080
+    }
 
 
 # =========================
@@ -215,7 +245,7 @@ def transfer_files():
     status_label.config(text="Exif情報取得中...")
 
     try:
-        datetime_cache = Metadata_cache(source)
+        metadata_cache = build_Metadata_cache(source)
     except RuntimeError as e:
         status_label.config(text=str(e))
         logging.error(str(e))
@@ -240,7 +270,7 @@ def transfer_files():
 
     for i, file in enumerate(files, start=1):
 
-        dt = datetime_cache.get(file)
+        dt = metadata_cache.get(file)
 
         if not dt:
             skip += 1
@@ -251,17 +281,17 @@ def transfer_files():
         try:
             new_name = rename_file_exif(
                 file,
-                datetime_cache,
+                metadata_cache,
             )
-        except Exception:
+        except Exception as e:
             skip += 1
             update_progress(i, total)
-            logging.error(f"ファイルのリネームに失敗: {file}")
+            logging.error(f"ファイルのリネームに失敗: {file}, エラー: {e}")
             continue
 
         ext = file.suffix.lower()
 
-        year = get_year_from_cache(file, datetime_cache)
+        year = get_year_from_cache(file, metadata_cache)
 
         if ext in RAW_EXTS:
 
@@ -433,7 +463,7 @@ def get_year_from_cache(
 # =========================
 # キャッシュ生成
 # =========================
-def Metadata_cache(source_dir: Path) -> dict[Path, dict]:
+def build_Metadata_cache(source_dir: Path) -> dict[Path, dict]:
     files = [
         f for f in list(source_dir.rglob("*.*"))
         if f.suffix.lower() in RAW_EXTS | JPEG_EXTS
@@ -446,9 +476,14 @@ def Metadata_cache(source_dir: Path) -> dict[Path, dict]:
 def get_camera_name(file_path, metadata_cache):
     meta = metadata_cache.get(file_path)
 
+    
+
+    if not meta:
+        return "UNK"
+
     model = meta.get("Model")
     
-    if not meta:
+    if not model:
         return "UNK"
 
     return model.replace(" ", "")

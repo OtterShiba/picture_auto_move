@@ -83,7 +83,7 @@ def get_year_from_cache(
 # =========================
 # キャッシュ生成
 # =========================
-def build_Metadata_cache(source_dir: Path) -> dict[Path, dict]:
+def build_metadata_cache(source_dir: Path) -> dict[Path, dict]:
     files = [
         f for f in list(source_dir.rglob("*.*"))
         if f.suffix.lower() in RAW_EXTS | JPEG_EXTS

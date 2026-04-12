@@ -8,7 +8,7 @@ from datetime import datetime
 from util import (
     rename_file_exif,
     resize_jpg,
-    build_Metadata_cache,
+    build_metadata_cache,
     get_year_from_cache,
     RAW_EXTS,
     JPEG_EXTS,
@@ -122,7 +122,7 @@ def transfer_files():
     status_label.config(text="Exif情報取得中...")
 
     try:
-        metadata_cache = build_Metadata_cache(source)
+        metadata_cache = build_metadata_cache(source)
     except RuntimeError as e:
         status_label.config(text=str(e))
         logging.error(str(e))
@@ -147,9 +147,9 @@ def transfer_files():
 
     for i, file in enumerate(files, start=1):
 
-        dt = metadata_cache.get(file)
+        meta = metadata_cache.get(file)
 
-        if not dt:
+        if not meta or not meta.get("DateTimeOriginal"):
             skip += 1
             update_progress(i, total)
             logging.warning(f"Exif情報なし: {file}")
