@@ -8,13 +8,13 @@ from PIL import ImageOps
 RAW_EXTS = {".raf", ".arw", ".cr2", ".cr3", ".nef", ".orf", ".rw2"}
 JPEG_EXTS = {".jpg", ".jpeg"}
 
-UNKNOWN_DT = "Unknown"
+UNKNOWN_DT = "Unknown_Date"
 
 
 # =========================
 # ExifTool バッチ取得
 # =========================
-def get_datetimes_batch(files: list[Path]) -> dict[Path, str]:
+def get_metadata_batch(files: list[Path]) -> dict[Path, dict]:
     """
     ExifToolを1回だけ起動して、
     DateTimeOriginalをまとめて取得。
@@ -26,6 +26,8 @@ def get_datetimes_batch(files: list[Path]) -> dict[Path, str]:
     cmd = [
         "exiftool",
         "-DateTimeOriginal",
+        "-Make",
+        "-Model",
         "-json",
     ] + [str(f) for f in files]
 
@@ -40,67 +42,104 @@ def get_datetimes_batch(files: list[Path]) -> dict[Path, str]:
     except Exception as e:
         raise RuntimeError("Exiftool 実行失敗") from e
 
-    out: dict[Path, str | None] = {}
+    out: dict[Path, dict[str, str | None]] = {}
 
     for item in data:
         src = Path(item["SourceFile"])
-        out[src] = item.get("DateTimeOriginal")
+        out[src] ={
+                "DateTimeOriginal": item.get("DateTimeOriginal"),
+                "Make": item.get("Make"),
+                "Model": item.get("Model")
+        }
     # ExifToolに出てこないファイル対策
     for f in files:
         if f not in out:
-            out[f] = None
+            out[f] = {}
 
     return out
 
-def get_year_from_cache(file_path: Path, datetime_cache: dict[Path, str]) -> str:
-    dt_str = datetime_cache.get(file_path, UNKNOWN_DT)
 
-    if dt_str == UNKNOWN_DT: 
+def get_year_from_cache(
+    file_path: Path,
+    metadata_cache: dict[Path, dict]
+) -> str:
+
+    meta = metadata_cache.get(file_path)
+
+    if not meta:
         return UNKNOWN_DT
-    else:
-        try:
-            dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
-            return dt.strftime("%Y")
-        except Exception:
-            return UNKNOWN_DT
+
+    dt_str = meta.get("DateTimeOriginal")
+
+    if not dt_str:
+        return UNKNOWN_DT
+
+    try:
+        dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
+        return dt.strftime("%Y")
+    except Exception:
+        return UNKNOWN_DT
 
 # =========================
 # キャッシュ生成
 # =========================
-def build_datetime_cache(source_dir: Path) -> dict[Path, str]:
+def build_Metadata_cache(source_dir: Path) -> dict[Path, dict]:
     files = [
         f for f in list(source_dir.rglob("*.*"))
         if f.suffix.lower() in RAW_EXTS | JPEG_EXTS
     ]
-    return get_datetimes_batch(files)
+    return get_metadata_batch(files)
 
+# =========================
+# カメラ名取得
+# =========================
+def get_camera_name(file_path, metadata_cache):
+    meta = metadata_cache.get(file_path)
+
+    
+
+    if not meta:
+        return "UNK"
+
+    model = meta.get("Model")
+    
+    if not model:
+        return "UNK"
+
+    return model.replace(" ", "")
 
 # =========================
 # リネーム
 # =========================
 def rename_file_exif(
     file_path: Path,
-    datetime_cache: dict[Path, str],
-    cam_name="cam"
+    metadata_cache: dict[Path, dict]
 ) -> str:
 
-    dt_str = datetime_cache.get(file_path)
+    meta = metadata_cache.get(file_path)
 
-    if dt_str is None:
+    if not meta:
         raise ValueError("Exifなし")
-    
+
+    dt_str = meta.get("DateTimeOriginal")
+
+    if not dt_str:
+        raise ValueError("日時なし")
+
     dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
+
     dt_part = dt.strftime("%Y%m%d_%H%M%S")
 
+    cam_name = get_camera_name(file_path, metadata_cache)
+
     original_file_name = file_path.stem
-        
+
     return (
         f"{dt_part}_"
         f"{cam_name}_"
         f"{original_file_name}"
         f"{file_path.suffix.lower()}"
     )
-
 
 # =========================
 # JPGリサイズ
