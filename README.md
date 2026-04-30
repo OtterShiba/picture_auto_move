@@ -19,8 +19,11 @@
 ## 要件 
 - guiで転送先1(RAW保存先)、転送先2(jpg保存先)と転送元フォルダを指定してから実行できる。 
 - 転送元と転送先フォルダは都度任意指定するが、初期値はセッティングファイルで定義できる。 
-- 転送開始前に、転送元と転送先のファイルチェック、同じものがある場合はスキップ ⁻ 進捗状況はGUIで表示される。
+- 転送開始前に、転送元と転送先のファイルチェック、同じものがある場合はスキップ 
+- 進捗状況はGUIで表示される。
 - 実行の度に、ログファイルが出力される。
+- Exifの無いjpegファイルはUnknown_Date　Unknown_Cameraでリネーム
+- Exifの無いRawファイルはスキップする。
 
 ## プロジェクトフォルダの構成
 - picture_auto_move
@@ -61,14 +64,16 @@ logs/transfer_YYYYMMDD.log
 ## リネーム規則
 ⁻ YYYYMMDD_HHMMSS_{CameraModel}_{OriginalName}.jpg(raf)
 
-※DSC01234は元ファイル名 
+ 
 ## フォルダ分け
 - 2025
   - 20250628_151915_XT30_DSCF1146.jpg
   - 20250628_160117_XT30_DSCF1147.jpg
 - 2026
-  - 20260428_160117_XT30_DSCF1147.jpg
-  - 20260428_160117_XT30_DSCF1147.jpg
+  - 20260428_160117_XT30_DSCF1148.jpg
+  - 20260428_160117_XT30_DSCF1149.jpg
+- unknown
+  - Unknown_Date_Unknown_Camera_DSCF1150.jpg
 
 ## 動作条件
 - 動作にはExiftoolsが必須、

@@ -9,6 +9,8 @@ RAW_EXTS = {".raf", ".arw", ".cr2", ".cr3", ".nef", ".orf", ".rw2"}
 JPEG_EXTS = {".jpg", ".jpeg"}
 
 UNKNOWN_DT = "Unknown_Date"
+UNKNOWN_DT_dir = "Unknown"  # Exifなしのときのフォルダ名"   
+UNKNOWN_CAMERA = "Unknown_Camera"
 
 
 # =========================
@@ -96,15 +98,13 @@ def build_metadata_cache(source_dir: Path) -> dict[Path, dict]:
 def get_camera_name(file_path, metadata_cache):
     meta = metadata_cache.get(file_path)
 
-    
-
     if not meta:
-        return "UNK"
+        return UNKNOWN_CAMERA
 
     model = meta.get("Model")
     
     if not model:
-        return "UNK"
+        return UNKNOWN_CAMERA
 
     return model.replace(" ", "")
 
@@ -115,31 +115,27 @@ def rename_file_exif(
     file_path: Path,
     metadata_cache: dict[Path, dict]
 ) -> str:
+    
+    suffix = file_path.suffix.lower()
+    original_file_name = file_path.stem
 
     meta = metadata_cache.get(file_path)
 
+    # ExifなしのときはUnknown_Date
     if not meta:
-        raise ValueError("Exifなし")
-
-    dt_str = meta.get("DateTimeOriginal")
+        dt_str = None
+    else:
+        dt_str = meta.get("DateTimeOriginal")
 
     if not dt_str:
-        raise ValueError("日時なし")
-
-    dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
-
-    dt_part = dt.strftime("%Y%m%d_%H%M%S")
+        dt_part = UNKNOWN_DT
+    else:
+        dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
+        dt_part = dt.strftime("%Y%m%d_%H%M%S")
 
     cam_name = get_camera_name(file_path, metadata_cache)
 
-    original_file_name = file_path.stem
-
-    return (
-        f"{dt_part}_"
-        f"{cam_name}_"
-        f"{original_file_name}"
-        f"{file_path.suffix.lower()}"
-    )
+    return f"{dt_part}_{cam_name}_{original_file_name}{suffix}"
 
 # =========================
 # JPGリサイズ

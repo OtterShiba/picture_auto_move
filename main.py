@@ -12,7 +12,8 @@ from util import (
     get_year_from_cache,
     RAW_EXTS,
     JPEG_EXTS,
-    UNKNOWN_DT
+    UNKNOWN_DT,
+    UNKNOWN_DT_dir
 )
 # =========================
 # ロギング設定
@@ -21,6 +22,7 @@ from util import (
 log_dir = Path("logs")
 log_dir.mkdir(exist_ok=True)
 log_file = log_dir / f"transfer_{datetime.now():%Y%m%d_%H%M%S}.log"
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -148,48 +150,68 @@ def transfer_files():
     for i, file in enumerate(files, start=1):
 
         meta = metadata_cache.get(file)
-
-        if not meta or not meta.get("DateTimeOriginal"):
-            skip += 1
-            update_progress(i, total)
-            logging.warning(f"Exif情報なし: {file}")
-            continue
-
-        try:
-            new_name = rename_file_exif(
-                file,
-                metadata_cache,
-            )
-        except Exception as e:
-            skip += 1
-            update_progress(i, total)
-            logging.error(f"ファイルのリネームに失敗: {file}, エラー: {e}")
-            continue
-
         ext = file.suffix.lower()
 
-        year = get_year_from_cache(file, metadata_cache)
+        has_datetime = meta and meta.get("DateTimeOriginal")
 
+        # =========================
+        # RAW処理
+        # =========================
         if ext in RAW_EXTS:
+
+            if not has_datetime:
+                skip += 1
+                logging.warning(f"RAW Exifなし: {file}")
+                update_progress(i, total)
+                continue
+
+            new_name = rename_file_exif(file, metadata_cache)
+            year = get_year_from_cache(file, metadata_cache)
 
             dst = raw_dest / year / new_name
 
-            dst.parent.mkdir(parents=True, exist_ok=True)
 
-            if dst.exists():
-                duplicate += 1
-            else:
-                shutil.copy2(file, dst)
-                ok += 1
-
+        # =========================
+        # JPEG処理
+        # =========================
         elif ext in JPEG_EXTS:
+
+            try:
+                new_name = rename_file_exif(file, metadata_cache)
+            except Exception:
+                # 念のためのフォールバック（通常ここは来ない）
+                new_name = f"{UNKNOWN_DT}_{file.stem}{ext}"
+
+            # Exifなし → Unknownフォルダ
+            if not has_datetime:
+                year = UNKNOWN_DT_dir
+                logging.warning(f"JPEG Exifなし: {file}")
+            else:
+                year = get_year_from_cache(file, metadata_cache)
 
             dst = jpg_dest / year / new_name
 
-            dst.parent.mkdir(parents=True, exist_ok=True)
 
-            if dst.exists():
-                duplicate += 1
+        # =========================
+        # その他
+        # =========================
+        else:
+            skip += 1
+            logging.warning(f"対応していない拡張子: {file}")
+            update_progress(i, total)
+            continue
+
+
+        # =========================
+        # 共通処理
+        # =========================
+        dst.parent.mkdir(parents=True, exist_ok=True)
+
+        if dst.exists():
+            duplicate += 1
+        else:
+            if ext in RAW_EXTS:
+                shutil.copy2(file, dst)
             else:
                 resize_jpg(
                     file,
@@ -197,12 +219,7 @@ def transfer_files():
                     settings["jpg_max_width"],
                     settings["jpg_max_height"]
                 )
-                ok += 1
-        
-        else:
-            skip += 1
-            logging.warning(f"対応していない拡張子: {file}")
-            continue
+            ok += 1
 
         update_progress(i, total)
 
@@ -222,7 +239,7 @@ def transfer_files():
     logging.info(f"JPG保存先: {jpg_dest}")
     logging.info(f"成功: {ok}枚")
     logging.info(f"重複: {duplicate}枚")
-    logging.info(f"Exifなし: {skip}枚")
+    logging.info(f"スキップ: {skip}件")
     logging.info("=================================")
 
 def update_progress(current, total):
